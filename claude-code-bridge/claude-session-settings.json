@@ -1,0 +1,116 @@
+{
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Bash",
+      "Bash(asus-ctl:*)",
+      "Bash(/path/to/home/bin/asus-ctl:*)",
+      "Bash(~/bin/asus-ctl:*)",
+      "Bash(git commit:*)",
+      "Bash(git tag:*)",
+      "Bash(git fetch:*)",
+      "Bash(git push:*)",
+      "Bash(git add:*)",
+      "Bash(git status:*)",
+      "mcp__phone-adb"
+    ],
+    "deny": [
+      "AskUserQuestion",
+      "Bash(apt:*)",
+      "Bash(apt-get:*)",
+      "Bash(yum:*)",
+      "Bash(dnf:*)",
+      "Bash(snap install:*)",
+      "Bash(brew install:*)",
+      "Bash(pip install -g:*)",
+      "Bash(pip3 install -g:*)",
+      "Bash(npm install -g:*)",
+      "Bash(pnpm install -g:*)",
+      "Bash(yarn global:*)",
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf ~/.*:*)",
+      "Bash(rm -rf /home:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --mirror:*)",
+      "Bash(git push --delete:*)",
+      "Bash(git push -d:*)",
+      "Bash(git merge:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(docker system prune:*)",
+      "Bash(docker rm -f:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker image rm:*)",
+      "Bash(docker rmi:*)",
+      "Bash(ssh asus-router:*)"
+    ]
+  },
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true,
+  "skipAutoPermissionPrompt": true,
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/home/claude-code-bridge/hooks/on_session_start.py"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/home/claude-code-bridge/hooks/on_notification.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/home/claude-code-bridge/hooks/on_stop.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/home/claude-code-bridge/hooks/on_pre_tool_use.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/path/to/home/claude-code-bridge/hooks/on_post_tool_use.py"
+          }
+        ]
+      }
+    ]
+  }
+}

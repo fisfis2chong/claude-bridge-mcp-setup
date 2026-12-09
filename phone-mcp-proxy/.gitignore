@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+audit.log
+KILL
+PINNED_DIRECT
+$SECRETS_DIR*
+*.env
+*.token

@@ -1,0 +1,39 @@
+[Unit]
+Description=asus-ctl broker: ASUS router control for bridge jobs (approved by watcher)
+Documentation=file:///path/to/home/claude-code-bridge/CLAUDE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=OWNER
+Group=OWNER
+# Secrets land in the process env — never in cmdline, never in logs.
+EnvironmentFile=$SECRETS_DIR/<secret-file>
+ExecStart=/usr/bin/python3 /path/to/home/asus-ctl/server.py
+Restart=on-failure
+RestartSec=5
+# Keep the restart storm bounded: five restarts in 60s then give up until
+# manual intervention / watcher restart.
+StartLimitBurst=5
+StartLimitIntervalSec=60
+# Harden a bit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/path/to/home/asus-ctl /tmp
+ProtectHome=read-only
+BindReadOnlyPaths=$SECRETS_DIR
+# Writable for the socket + backups + audit log.
+# ProtectHome is read-only globally, but ReadWritePaths punches a hole for
+# our data dir. The secrets dir stays read-only.
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+# Allow syscalls/network needed for SSH and Unix sockets.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Log to its own journal namespace.
+SyslogIdentifier=asus-ctl
+
+[Install]
+WantedBy=multi-user.target

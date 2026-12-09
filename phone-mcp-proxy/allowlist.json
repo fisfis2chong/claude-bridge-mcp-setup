@@ -1,0 +1,9 @@
+{
+ "ha_doors": {"entity.example": "Home door (<NAME>)", "entity.example": "Front door"},
+ "ha_gate_button": "entity.example",
+ "ha_valve": null,
+ "ha_car_scripts": {"flash_lights": "entity.example", "find_car": "entity.example", "close_windows": "entity.example", "start_charging": "entity.example", "cool_down": "entity.example"},
+ "github_read": ["get_file_contents","search_code","search_repositories","search_issues","list_issues","issue_read","list_pull_requests","pull_request_read","list_commits","list_branches"],
+ "github_write_guarded": ["issue_write","add_issue_comment","create_pull_request","create_branch","create_or_update_file"],
+ "meuhedet": ["meuhedet_login_status","meuhedet_list_prescriptions","meuhedet_list_form17","meuhedet_list_appointments","meuhedet_list_lab_results","meuhedet_list_doctor_requests"]
+}

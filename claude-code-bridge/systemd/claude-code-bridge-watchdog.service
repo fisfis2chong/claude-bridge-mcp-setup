@@ -1,0 +1,17 @@
+[Unit]
+Description=Claude Code Bridge watchdog (restart-if-dead + heartbeat-beep)
+# Don't fight with the main unit during its own restart window.
+After=claude-code-bridge.service
+
+[Service]
+Type=oneshot
+# Root so we can systemctl start the main unit directly (no sudo needed),
+# and so AUTOREMOTE_KEY_FILE under ~OWNER/$SECRETS_DIR is readable.
+User=root
+EnvironmentFile=/path/to/home/claude-code-bridge/bridge.env
+ExecStart=/path/to/home/claude-code-bridge/scripts/watchdog.sh
+StandardOutput=append:/path/to/home/claude-code-bridge/watchdog.log
+StandardError=append:/path/to/home/claude-code-bridge/watchdog.log
+
+[Install]
+WantedBy=multi-user.target

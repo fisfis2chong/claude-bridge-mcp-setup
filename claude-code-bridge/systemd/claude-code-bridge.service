@@ -1,0 +1,31 @@
+[Unit]
+Description=Claude Code Bridge watcher (Asana -> tmux claude sessions)
+After=network-online.target
+Wants=network-online.target
+# Never give up on restarts: drop the start-limit window entirely so
+# repeated crashes (e.g. during a long outage) still get retried.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=OWNER
+Group=OWNER
+WorkingDirectory=/path/to/home/claude-code-bridge
+EnvironmentFile=/path/to/home/claude-code-bridge/bridge.env
+Environment=PATH=/path/to/home/.local/bin:/path/to/home/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+Environment=HOME=/path/to/home
+ExecStart=/usr/bin/python3 /path/to/home/claude-code-bridge/bridge.py
+# Restart in every exit case (clean exit from `systemctl restart`, SIGTERM,
+# crash, network drop that bubbled up). The old `on-failure` policy treated
+# SIGTERM as success and left the watcher DOWN after a sudo restart.
+Restart=always
+RestartSec=5
+# Only kill the main python PID on restart; leave tmux sessions (which sit
+# in a tmux-server process the service forked) running so in-flight Claude
+# sessions survive a watcher restart.
+KillMode=process
+StandardOutput=append:/path/to/home/claude-code-bridge/bridge.log
+StandardError=append:/path/to/home/claude-code-bridge/bridge.log
+
+[Install]
+WantedBy=multi-user.target

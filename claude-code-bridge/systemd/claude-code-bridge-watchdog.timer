@@ -1,0 +1,17 @@
+[Unit]
+Description=Run claude-code-bridge watchdog every 2 minutes
+# Survive reboots: we're installed into timers.target.
+After=network-online.target
+Wants=network-online.target
+
+[Timer]
+# First fire a minute after boot (lets the main unit try first), then every
+# 2 minutes forever. Persistent=true means missed firings during downtime
+# are caught up on wake.
+OnBootSec=1min
+OnUnitActiveSec=2min
+Unit=claude-code-bridge-watchdog.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target
