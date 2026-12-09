@@ -125,7 +125,7 @@ async def mcp(req: Request):
                 if sse: body = f'event: message\ndata: {body}\n\n'
                 hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() not in ('content-encoding',)}
                 return Response(body, status_code=200, headers=hdr)
-            log.info('tools/list NOT merged: status=%s ctype=%s parsed=%s', r.status_code, r.headers.get('content-type'), bool(rpc))
+            log.info('tools/list NOT merged: status=%s ctype=%s parsed=%s len=%d head=%r req=%r', r.status_code, r.headers.get('content-type'), bool(rpc), len(r.content), r.content[:300], raw[:200])
             hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() != 'content-encoding'}
             return Response(r.content, status_code=r.status_code, headers=hdr)
     return await passthrough(req, raw)
