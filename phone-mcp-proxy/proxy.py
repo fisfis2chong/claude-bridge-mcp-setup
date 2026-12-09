@@ -111,7 +111,8 @@ async def mcp(req: Request):
                 out = {'jsonrpc': '2.0', 'id': msg.get('id'), 'result': {'content': [{'type': 'text', 'text': text}], 'isError': err}}
                 return JSONResponse(out)
         if method == 'tools/list' and not killed:
-            h = fwd_headers(req)
+            h = {k: v for k, v in fwd_headers(req).items() if k.lower() != 'accept-encoding'}
+            h['accept-encoding'] = 'identity'
             try:
                 r = await client.post(UPSTREAM + '/mcp', headers=h, content=raw, timeout=30)
             except Exception:
@@ -123,10 +124,10 @@ async def mcp(req: Request):
                 log.info('tools/list merged: phone=%d total=%d sse=%s cursor=%s', len(have), len(rpc['result']['tools']), sse, rpc['result'].get('nextCursor'))
                 body = json.dumps(rpc)
                 if sse: body = f'event: message\ndata: {body}\n\n'
-                hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() not in ('content-encoding',)}
+                hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() not in ('content-encoding','content-length','transfer-encoding')}
                 return Response(body, status_code=200, headers=hdr)
             log.info('tools/list NOT merged: status=%s ctype=%s parsed=%s len=%d head=%r req=%r', r.status_code, r.headers.get('content-type'), bool(rpc), len(r.content), r.content[:300], raw[:200])
-            hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() != 'content-encoding'}
+            hdr = {k: v for k, v in r.headers.items() if k.lower() not in HOP and k.lower() not in ('content-encoding','content-length','transfer-encoding')}
             return Response(r.content, status_code=r.status_code, headers=hdr)
     return await passthrough(req, raw)
 
