@@ -19,7 +19,7 @@ INCLUDE = [  # paths relative to HOME; dirs are walked recursively
 EXCL_DIRS = {".venv", "venv", "__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", "node_modules", ".git", "work", "jobs", "lib", "synced", ".trash", "backups", "logs", "rollback", "default.target.wants", "timers.target.wants", "graphify-out"}
 EXCL_GLOBS = ["*.pyc", "*.log", "*.sock", "*.pid", "*.apk", "*.so", "*.lock", "*.heartbeat", "audit.log", "state.json", "bridge.env",
   "dedup_dismissed.json", "lat-*.txt", "restart.trigger", "*.bak*", "sync.log", "*.pass", "*.key", "*.env", ".env"]
-EXCL_REL = ["github-mcp/bin", ".mcp-backup/sync.log", ".mcp-backup/skipped.txt", ".mcp-backup/.lock", ".mcp-backup/keydrop.state", ".mcp-backup/keydrop.url.txt", ".mcp-backup/.last_pushed"]
+EXCL_REL = ["github-mcp/bin", ".mcp-backup/sync.log", ".mcp-backup/skipped.txt", ".mcp-backup/.lock", ".mcp-backup/keydrop.state", ".mcp-backup/keydrop.url.txt", ".mcp-backup/tokdrop.state", ".mcp-backup/tokdrop.url.txt", ".mcp-backup/.last_pushed"]
 KEEP_ENV = {"bridge.env.example"}
 
 def log(m):
@@ -168,7 +168,7 @@ def offsite():
     run(og + ["commit", "-q", "-m", "encrypted backup " + datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")])
     tok = None
     for l in open(os.path.join(HOME, "$SECRETS_DIR/<secret-file>")):
-        if l.startswith("GITHUB_TOKEN="): tok = l.split("=", 1)[1].strip()
+        if l.startswith("GITHUB_BACKUP_TOKEN="): tok = l.split("=", 1)[1].strip()
     helper = "!f(){ echo username=OWNER; echo password=" + tok + "; }; f"
     r = run(og + ["-c", f"credential.helper={helper}", "push", "-q", "--force", "origin", "tmp-push:main"])
     run(og + ["branch", "-q", "-M", "main"])
