@@ -55,10 +55,10 @@ async def passthrough(req: Request, body: bytes | None = None):
 
 def parse_body(raw: bytes, ctype: str):
     """Return (rpc_json or None, was_sse)."""
-    t = raw.decode('utf-8', 'replace')
-    if 'text/event-stream' in ctype:
+    t = raw.decode('utf-8', 'replace').lstrip('\ufeff \r\n\t')
+    if 'text/event-stream' in ctype or t.startswith(('event:', 'data:', ':')):
         for line in t.splitlines():
-            if line.startswith('data:'):
+            if line.startswith('data:') and line[5:].strip().startswith('{'):
                 try: return json.loads(line[5:].strip()), True
                 except Exception: pass
         return None, True
