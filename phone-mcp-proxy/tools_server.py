@@ -201,8 +201,8 @@ def _gh_call(name):
 RB = ("IMPORTANT: this is a physical-world action. Before calling, say back to OWNER exactly what you are about to do and wait for his explicit OK in the conversation (a misheard voice command must never trigger it). ")
 S = lambda props=None, req=None: {'type': 'object', 'properties': props or {}, **({'required': req} if req else {})}
 TOOLS = {}
-def add(name, fn, desc, schema, limit=30, action=False):
-    TOOLS[name] = {'fn': fn, 'limit': limit, 'action': action,
+def add(name, fn, desc, schema, limit=30, action=False, timeout=60):
+    TOOLS[name] = {'fn': fn, 'limit': limit, 'action': action, 'timeout': timeout,
                    'schema': {'name': name, 'description': desc + ' [served by OWNER]', 'inputSchema': schema}}
 add('get_claude_usage', _usage, "OWNER's Claude.ai plan usage/quota (Settings > Usage): current 5h session %, weekly All-models %, per-model weekly %, reset times. Percentages are USED; remaining = 100 - used. Read-only.", S(), 12)
 add('ha_search_entities', _ha_search, 'Search Home Assistant entities by name/id substring (optional domain e.g. lock, switch, light). Read-only.', S({'query': {'type': 'string'}, 'domain': {'type': 'string'}}, ['query']), 20)
@@ -233,6 +233,9 @@ _GHW = {'get_file_contents': ('Read a file/dir from a GitHub repo', {'owner': 's
 for n, (d, props) in _GHW.items():
     w = n in AL()['github_write_guarded']
     add('github_' + n, (lambda nn: (lambda a: _gh_call(nn)(a)))(n), 'GitHub (account OWNER): ' + d + '. Privacy guard from PROJ-N applies to writes on public repos.', S({k: {'type': v} for k, v in props.items()}), 15 if w else 30, w)
+
+import adb_tools
+adb_tools.register(add, S)
 
 def _enabled(n):
     try: only = json.load(open(os.path.join(HERE, 'enabled_tools.json')))   # staged rollout: only these server tools are exposed

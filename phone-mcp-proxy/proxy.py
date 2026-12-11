@@ -98,7 +98,7 @@ async def mcp(req: Request):
                 args = (msg.get('params') or {}).get('arguments') or {}
                 t0 = time.time()
                 try:
-                    res = await asyncio.wait_for(asyncio.to_thread(tools_server.call, name, args), 60)
+                    res = await asyncio.wait_for(asyncio.to_thread(tools_server.call, name, args), tools_server.TOOLS[name].get('timeout', 60))
                     text, err = res, False
                 except tools_server.RateLimited as e:
                     text, err = str(e), True
@@ -107,8 +107,11 @@ async def mcp(req: Request):
                 except Exception as e:
                     text, err = f'tool error: {type(e).__name__}', True
                 audit(tool=name, args=tools_server.summarize(name, args), error=err, ms=int((time.time()-t0)*1000))
-                if not isinstance(text, str): text = json.dumps(text, ensure_ascii=False)
-                out = {'jsonrpc': '2.0', 'id': msg.get('id'), 'result': {'content': [{'type': 'text', 'text': text}], 'isError': err}}
+                content = [{'type': 'text', 'text': text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)}]
+                if isinstance(res, dict) and '_image' in res and not err:
+                    content = [{'type': 'text', 'text': res.get('text', 'image')},
+                               {'type': 'image', 'data': res['_image']['b64'], 'mimeType': res['_image']['mime']}]
+                out = {'jsonrpc': '2.0', 'id': msg.get('id'), 'result': {'content': content, 'isError': err}}
                 return JSONResponse(out)
         if method == 'tools/list' and not killed:
             h = {k: v for k, v in fwd_headers(req).items() if k.lower() != 'accept-encoding'}

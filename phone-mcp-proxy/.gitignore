@@ -6,3 +6,6 @@ PINNED_DIRECT
 $SECRETS_DIR*
 *.env
 *.token
+vendor/
+adb-capture/
+adb-files/
