@@ -101,7 +101,7 @@ def adb_status(a):
     _, v, _ = _adb(['shell', 'getprop', 'ro.build.version.release'], 10, serial)
     _, pw, _ = _adb(['shell', 'dumpsys', 'power'], 10, serial)
     wake = re.search(r'mWakefulness=(\w+)', _text(pw))
-    _, fw, _ = _adb(['shell', 'dumpsys', 'window', 'windows'], 15, serial)
+    _, fw, _ = _adb(['shell', 'dumpsys', 'window'], 15, serial)
     focus = re.search(r'mCurrentFocus=.*?\s(\S+/\S+)\}', _text(fw))
     others = [d['serial'] for d in _devices() if d['serial'] != serial and d['state'] == 'device']
     return json.dumps({
