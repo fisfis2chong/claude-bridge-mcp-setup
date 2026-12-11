@@ -2766,86 +2766,16 @@ def _check_for_duplicates(task: dict[str, Any]) -> bool:
     if classification == "unrelated":
         return False
 
-    if classification == "related":
-        try:
-            _jira.create_issue_link(gid, best_candidate["gid"], "Relates")
-            _jira.create_issue_link(best_candidate["gid"], gid, "Relates")
-            comment(gid, f"[STATUS] related issue found: {best_candidate['gid']} ({best_candidate.get('name','')[:60]}). Linked as Relates; both tasks kept open.")
-        except Exception as e:
-            log(f"dedup: Relates link failed: {e}")
-        return False
-
-    # classification == "duplicate"
-    # Never auto-close: ask OWNER first. PROJ-N: auto-close was wrong for
-    # PROJ-N which was distinct work merged under PROJ-N by mistake.
-    dup_pending = job_dir(gid) / ".dedup_pending"
-    if dup_pending.exists():
-        # Already asked; still waiting for OWNER's answer.
-        log(f"dedup: {gid} already has .dedup_pending — still waiting for OWNER")
-        return True
-
-    # Determine operative/duplicate for the question text.
-    # Prefer: already In Progress > has session history > older.
-    operative = best_candidate
-    duplicate = task
-
-    cand_memberships = best_candidate.get("memberships") or []
-    cand_status_name = ""
-    if cand_memberships:
-        cand_status_name = (cand_memberships[0].get("section") or {}).get("name") or ""
-    cand_is_running = cand_status_name.lower() in ("in progress",)
-
-    task_has_session = (job_dir(gid) / "job.json").exists()
-    cand_has_session = (job_dir(best_candidate["gid"]) / "job.json").exists()
-    if cand_is_running and not task_has_session:
-        operative, duplicate = best_candidate, task
-    elif task_has_session and not cand_has_session:
-        operative, duplicate = task, best_candidate
-
-    op_gid = operative["gid"]
-    dup_gid = duplicate["gid"]
-    op_name = (operative.get("name") or "")[:60]
-
-    # 12-09 rule: confirmed duplicate of an EXISTING (older) job -> reopen the
-    # original, copy the new instructions there, close the new one as Duplicate.
-    if operative is best_candidate and not task_has_session and best_score >= 0.25:
-        try:
-            body = (task.get("notes") or "").strip()[:3000]
-            comment(op_gid, f"[INSTRUCTION from OWNER, via {gid}] (duplicate-job safety net: {gid} matched this job)\n{body}")
-            move_task(op_gid, "running")
-            try:
-                _jira.create_issue_link(gid, op_gid, "Duplicate")
-                _jira._get_client().add_label(gid, "duplicate")
-            except Exception as e:
-                log(f"dedup: link/label failed: {e}")
-            comment(gid, f"[STATUS] closed as duplicate of {op_gid}; instructions copied there and {op_gid} reopened. Work continues in {op_gid}.")
-            move_task(gid, "done")
-            log(f"dedup: AUTO-MERGED {gid} into {op_gid} (score={best_score:.2f})")
-            return True
-        except Exception as e:
-            log(f"dedup: auto-merge failed, falling back to question: {e}")
-
-    log(f"dedup: asking OWNER — operative={op_gid}, candidate-dup={dup_gid}, score={best_score:.2f}")
-
-    q = (
-        f"[QUESTION] Dup-check: {dup_gid} looks like duplicate of {op_gid} ({op_name}). score={best_score:.2f}.\n"
-        f"1) approve close (recommended)\n"
-        f"2) keep both open (dismiss)"
-    )
+    # 0.9.23 (PROJ-N bug): NEVER auto-close, NEVER reopen a Done job, NEVER
+    # ask-to-merge on a keyword match. Both "related" and "duplicate" only
+    # link as Relates and keep both issues open; the new job runs as queued.
     try:
-        comment(gid, q)
-        try:
-            _jira.add_needs_input_label(gid)
-        except Exception as _e:
-            log(f"dedup: add_needs_input_label for {gid} failed: {_e}")
-        move_task(gid, "waiting")
+        _jira.create_issue_link(gid, best_candidate["gid"], "Relates")
+        _jira.create_issue_link(best_candidate["gid"], gid, "Relates")
+        comment(gid, f"[STATUS] possibly overlapping issue: {best_candidate['gid']} ({best_candidate.get('name','')[:60]}). Linked as Relates only; both kept open, this job runs as requested.")
     except Exception as e:
-        log(f"dedup: failed to post question for {gid}: {e}")
-        return False
-
-    # Marker stores "op_gid:dup_gid" so _handle_dedup_pending can act on approval.
-    dup_pending.write_text(f"{op_gid}:{dup_gid}")
-    return True
+        log(f"dedup: Relates link failed: {e}")
+    return False
 
 
 # Kill signals are intentionally narrow. The previous version matched bare
@@ -3007,6 +2937,27 @@ def _has_unseen_human_comment(gid: str) -> bool:
         return True  # fail safe: don't kill when unsure
 
 
+def _delivered_ids_path(gid: str) -> Path:
+    return job_dir(gid) / "delivered_comment_ids.json"
+
+
+def _delivered_ids(gid: str) -> set[str]:
+    try:
+        return set(json.loads(_delivered_ids_path(gid).read_text()))
+    except Exception:
+        return set()
+
+
+def _mark_delivered(gid: str, cids: list[str]) -> None:
+    """0.9.23: a comment reaches exactly ONE session, ever (PROJ-N/78650 was
+    delivered to a new session and again to the live one)."""
+    try:
+        ids = _delivered_ids(gid) | {str(c) for c in cids}
+        _delivered_ids_path(gid).write_text(json.dumps(sorted(ids)[-500:]))
+    except Exception as e:
+        log(f"task {gid}: mark delivered failed: {e}")
+
+
 def _inject_new_comments(task: dict[str, Any], move_back_to_running: bool) -> bool:
     """Scan for new user comments on this task and paste each into the tmux session.
 
@@ -3046,6 +2997,11 @@ def _inject_new_comments(task: dict[str, Any], move_back_to_running: bool) -> bo
         else:
             # untagged comment from OWNER — treat as free-text answer too
             answers.append((c["gid"], text))
+    _done = _delivered_ids(gid)
+    _dups = [a for a in answers if str(a[0]) in _done]
+    if _dups:
+        log(f"task {gid}: comment(s) {[a[0] for a in _dups]} already delivered to a session; skipping re-delivery")
+        answers = [a for a in answers if str(a[0]) not in _done]
     if not answers:
         if new:
             marker.write_text(new[-1]["gid"])
@@ -3090,6 +3046,7 @@ def _inject_new_comments(task: dict[str, Any], move_back_to_running: bool) -> bo
                 (job_dir(gid) / "wait_state.json").unlink(missing_ok=True)
             for cid, _ in answers:
                 marker.write_text(cid)
+            _mark_delivered(gid, [cid for cid, _ in answers])
             _note_delivery(gid, [cid for cid, _ in answers], "\n\n".join(b for _, b in answers), "to a new session (history as context)")
             return True
         for cid, _ in answers:
@@ -3167,6 +3124,7 @@ def _inject_new_comments(task: dict[str, Any], move_back_to_running: bool) -> bo
                 log(f"task {gid}: remove claude-input label failed: {_e}")
     _touch_idle_clock(gid)
     _mark_respawn(gid, 300)  # 0.9.16: injected message must get a reaction within 5 min
+    _mark_delivered(gid, [cid for cid, _ in answers])
     _note_delivery(gid, [cid for cid, _ in answers], "\n\n".join(b for _, b in answers), "to the live session")
     return True
 

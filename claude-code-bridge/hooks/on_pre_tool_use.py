@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _bridge as b
+import auth_guard
 
 if not b.is_bridge_session():
     sys.exit(0)
@@ -142,6 +143,11 @@ def _allow(reason: str) -> None:
 
 
 
+
+# PROJ-N child (0.9.23): login/auth attempt limit, max 2 per account per job.
+_auth_deny = auth_guard.check_and_count(tool_name, tool_input)
+if _auth_deny:
+    _deny(_auth_deny)
 
 # The watcher stages mid-session secrets at $BRIDGE_JOB_DIR/$SECRETS_DIR.env +
 # writes values to .secret_values_mask. Both files are 0600 and are supposed

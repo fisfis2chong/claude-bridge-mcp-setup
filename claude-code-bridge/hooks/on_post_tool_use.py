@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _bridge as b
+import auth_guard
 
 if not b.is_bridge_session():
     sys.exit(0)
@@ -23,6 +24,13 @@ evt = b.read_stdin_json()
 tool_name = evt.get("tool_name") or evt.get("toolName") or evt.get("tool") or "tool"
 tool_input = evt.get("tool_input") or evt.get("toolInput") or {}
 b.pending_tool_clear(evt)  # PROJ-N: the call finished, so it is not blocked
+try:  # PROJ-N (0.9.23): lockout message in any tool output stops all auth tries
+    _resp = json.dumps(evt.get("tool_response") or evt.get("toolResponse") or "")[:20000]
+    _hit = auth_guard.scan_output(_resp) if auth_guard.account_key(tool_name, tool_input) or "lock" in _resp.lower() else None
+    if _hit:
+        b.comment(f"[STATUS] auth lockout signal seen ('{_hit}'): all automated login attempts are now blocked for this job.")
+except Exception:
+    pass
 try:  # PROJ-N: any phone ADB call counts as lease activity
     _ti = json.dumps(evt.get("tool_input") or {}).lower()
     if "adb" in _ti or "phone-connect" in _ti or "phone_adb" in str(evt.get("tool_name", "")).lower() or "phone-adb" in str(evt.get("tool_name", "")).lower():
