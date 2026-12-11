@@ -125,6 +125,40 @@ def _scene(a):
     if not re.fullmatch(r'scene\.[a-z0-9_]+', eid): raise ValueError('entity_id must be a scene.* entity')
     _ha('POST', '/api/services/scene/turn_on', {'entity_id': eid}); return json.dumps({'done': 'scene activated', 'scene': eid})
 
+# ================= <NAME> vacuum (PROJ-N) =================
+VAC = 'entity.example'
+def _vac_rooms_by_map():
+    return _ha('GET', '/api/states/' + VAC)['attributes'].get('rooms') or {}
+def _vac_active_map(att):
+    sel = att.get('selected_map')
+    if sel and sel in (att.get('rooms') or {}): return sel
+    return AL().get('vacuum_default_map', 'Map 2')   # robot asleep -> selected_map unknown; use the home's main map
+def _vac_list(a):
+    st = _ha('GET', '/api/states/' + VAC); att = st['attributes']; am = _vac_active_map(att)
+    rooms = [{'id': r['id'], 'name': r['name']} for r in (att.get('rooms') or {}).get(am, [])]
+    return json.dumps({'vacuum': 'L40s Pro Ultra', 'state': st['state'], 'battery': att.get('battery_level'), 'map': am, 'rooms': rooms}, ensure_ascii=False)
+def _vac_clean(a):
+    names = a.get('rooms')
+    if isinstance(names, str): names = [names]
+    if not names or not isinstance(names, list) or len(names) > 6: raise ValueError('rooms: list of 1-6 room names (see vacuum_list_rooms)')
+    att = _ha('GET', '/api/states/' + VAC)['attributes']; am = _vac_active_map(att)
+    byname = {}
+    for r in (att.get('rooms') or {}).get(am, []): byname.setdefault(r['name'].strip().lower(), r['id'])
+    ids = []
+    for n in names:
+        k = str(n).strip().lower()
+        if k not in byname: raise ValueError(f'unknown room {n!r}; available: ' + ', '.join(sorted(byname)))
+        ids.append(byname[k])
+    rep = int(a.get('repeats') or 1)
+    if not 1 <= rep <= 3: raise ValueError('repeats 1-3')
+    _ha('POST', '/api/services/dreame_vacuum/vacuum_clean_segment', {'entity_id': VAC, 'segments': ids, 'repeats': rep}); time.sleep(4)
+    return json.dumps({'started': names, 'segment_ids': ids, 'map': am, 'state_now': _ha('GET', '/api/states/' + VAC)['state']}, ensure_ascii=False)
+def _vac_stop(a):
+    act = a.get('action')
+    if act not in ('stop', 'pause', 'return_to_dock'): raise ValueError('action must be stop, pause or return_to_dock')
+    _ha('POST', '/api/services/vacuum/' + {'stop': 'stop', 'pause': 'pause', 'return_to_dock': 'return_to_base'}[act], {'entity_id': VAC}); time.sleep(2)
+    return json.dumps({'done': act, 'state_now': _ha('GET', '/api/states/' + VAC)['state']})
+
 # ================= Files (FileBrowser) =================
 FB = 'http://127.0.0.1:8091'; _fb = {'tok': None, 'exp': 0}
 _BLOCK = re.compile(r'(\$SECRETS_DIR|\.ssh|\.env|credentials|id_rsa|\.pem|\.key$|passwd|shadow)', re.I)
@@ -214,7 +248,10 @@ add('ha_door', _ha_door, RB + 'Lock or unlock a door. entity_id must be entity.e
 add('ha_open_gate', _ha_gate, RB + 'Open the gate (momentary pulse, like pressing the keypad button).', S(), 3, True)
 add('ha_hot_water_valve', _ha_valve, RB + 'Open or close the hot-water shut-off valve.', S({'action': {'type': 'string', 'enum': ['open', 'close']}}, ['action']), 4, True)
 add('ha_car_action', _ha_car, 'Car actions via Home Assistant (<NAME>): flash_lights, find_car, close_windows, start_charging, cool_down. Tell OWNER what you are doing. No lock/unlock here.', S({'action': {'type': 'string', 'enum': list(AL()['ha_car_scripts'])}}, ['action']), 6, True)
-add('files_list', _files_list, 'List a folder on OWNER\'s file server (app.example.com). Read-only. path like "/" or "/Documents".', S({'path': {'type': 'string'}}), 20)
+add('vacuum_list_rooms', _vac_list, "List the rooms of OWNER's robot vacuum (<NAME> L40s Pro Ultra) plus its state and battery. Read-only.", S(), 20)
+add('vacuum_clean_rooms', _vac_clean, RB + "Start the robot vacuum cleaning specific rooms by name (e.g. [\"Kitchen\"]); names from vacuum_list_rooms; optional repeats 1-3.", S({'rooms': {'type': 'array', 'items': {'type': 'string'}}, 'repeats': {'type': 'integer'}}, ['rooms']), 4, True)
+add('vacuum_stop', _vac_stop, 'Stop, pause or send the robot vacuum back to its dock (action: stop | pause | return_to_dock). Safe to call without asking.', S({'action': {'type': 'string', 'enum': ['stop', 'pause', 'return_to_dock']}}, ['action']), 10, True)
+add('files_list',_files_list, 'List a folder on OWNER\'s file server (app.example.com). Read-only. path like "/" or "/Documents".', S({'path': {'type': 'string'}}), 20)
 add('files_search', _files_search, 'Search the file server by file name. Read-only.', S({'query': {'type': 'string'}}, ['query']), 20)
 add('files_create_share', _files_share, 'Create a public expiring share link for a file/folder on the file server (default 24h, max 168h). Tell OWNER the link goes to anyone who has it.', S({'path': {'type': 'string'}, 'expires_hours': {'type': 'integer'}}, ['path']), 6, True)
 _MD = {'meuhedet_login_status': 'Is the saved Meuhedet web session logged in? (read-only)', 'meuhedet_list_prescriptions': "OWNER's recent prescriptions and medications (read-only)",
