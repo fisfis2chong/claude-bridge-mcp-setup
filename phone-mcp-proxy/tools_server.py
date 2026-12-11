@@ -175,6 +175,21 @@ def _vac_stop(a):
     _ha('POST', '/api/services/vacuum/' + {'stop': 'stop', 'pause': 'pause', 'return_to_dock': 'return_to_base'}[act], {'entity_id': VAC}); time.sleep(2)
     return json.dumps({'done': act, 'state_now': _ha('GET', '/api/states/' + VAC)['state']})
 
+def _vac_dry(a):
+    act = a.get('action')
+    if act not in ('start', 'stop'): raise ValueError('action must be start or stop')
+    sb = lambda: _ha('GET', '/api/states/entity.example')['state']
+    before = sb(); drying = (before == 'drying')
+    if (act == 'start') == drying:
+        return json.dumps({'done': 'already ' + ('drying' if drying else 'not drying'), 'base_status': before})
+    _ha('POST', '/api/services/button/press', {'entity_id': 'entity.example'}); time.sleep(6)
+    now = sb()
+    return json.dumps({'requested': act, 'base_status': now, 'drying_left_min': _ha('GET', '/api/states/entity.example')['state'], 'ok': (now == 'drying') == (act == 'start')})
+def _vac_dock(a):
+    g = lambda e: _ha('GET', '/api/states/entity.example' + e)['state']
+    keys = ['clean_water_tank_status', 'dirty_water_tank_status', 'detergent_status', 'dust_bag_status', 'low_water_warning', 'self_wash_base_status', 'drainage_status', 'error', 'drying_left']
+    return json.dumps({k: g(k) for k in keys}, ensure_ascii=False)
+
 # ================= Files (FileBrowser) =================
 FB = 'http://127.0.0.1:8091'; _fb = {'tok': None, 'exp': 0}
 _BLOCK = re.compile(r'(\$SECRETS_DIR|\.ssh|\.env|credentials|id_rsa|\.pem|\.key$|passwd|shadow)', re.I)
@@ -267,6 +282,8 @@ add('ha_car_action', _ha_car, 'Car actions via Home Assistant (<NAME>): flash_li
 add('vacuum_list_rooms', _vac_list, "List the rooms of OWNER's robot vacuum (<NAME> L40s Pro Ultra) plus its state and battery. Read-only.", S(), 20)
 add('vacuum_clean_rooms', _vac_clean, "Start the robot vacuum (<NAME> L40s Pro Ultra) cleaning specific rooms by name (e.g. [\"Kitchen\"]); names from vacuum_list_rooms; optional repeats 1-3. STANDING DEFAULT approved by OWNER: unless he asks otherwise it runs with vacuum+mop together (sweeping_and_mopping), suction max (turbo), mop_humidity 19 (1-32), route standard. When OWNER says e.g. 'clean the kitchen', just call it with rooms only: no confirmation needed. Override via mode, suction, mop_humidity, route.", S({'rooms': {'type': 'array', 'items': {'type': 'string'}}, 'repeats': {'type': 'integer'}, 'mode': {'type': 'string', 'enum': ['sweeping', 'mopping', 'sweeping_and_mopping', 'mopping_after_sweeping']}, 'suction': {'type': 'string', 'enum': ['quiet', 'standard', 'strong', 'turbo']}, 'mop_humidity': {'type': 'integer', 'description': 'mop wetness 1-32'}, 'route': {'type': 'string', 'enum': ['quick', 'standard']}}, ['rooms']), 4, True)
 add('vacuum_stop', _vac_stop, 'Stop, pause or send the robot vacuum back to its dock (action: stop | pause | return_to_dock). Safe to call without asking.', S({'action': {'type': 'string', 'enum': ['stop', 'pause', 'return_to_dock']}}, ['action']), 10, True)
+add('vacuum_dry_mop', _vac_dry, 'Start or stop mop-pad drying in the robot vacuum dock (action: start | stop). Idempotent, reports the dock state read back. Safe to call without asking.', S({'action': {'type': 'string', 'enum': ['start', 'stop']}}, ['action']), 10, True)
+add('vacuum_dock_status', _vac_dock, 'Read-only status of the robot vacuum dock: clean water tank, dirty water tank, detergent, dust bag (installed / not_installed / errors), low-water warning, base state, drying minutes left, robot error.', S(), 20)
 add('files_list',_files_list, 'List a folder on OWNER\'s file server (app.example.com). Read-only. path like "/" or "/Documents".', S({'path': {'type': 'string'}}), 20)
 add('files_search', _files_search, 'Search the file server by file name. Read-only.', S({'query': {'type': 'string'}}, ['query']), 20)
 add('files_create_share', _files_share, 'Create a public expiring share link for a file/folder on the file server (default 24h, max 168h). Tell OWNER the link goes to anyone who has it.', S({'path': {'type': 'string'}, 'expires_hours': {'type': 'integer'}}, ['path']), 6, True)
