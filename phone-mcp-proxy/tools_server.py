@@ -151,8 +151,22 @@ def _vac_clean(a):
         ids.append(byname[k])
     rep = int(a.get('repeats') or 1)
     if not 1 <= rep <= 3: raise ValueError('repeats 1-3')
+    used = {}
+    for key, ent, dom in (('mode', 'cleaning_mode', 'select'), ('suction', 'suction_level', 'select'), ('route', 'cleaning_route', 'select'), ('mop_humidity', 'wetness_level', 'number')):
+        if a.get(key) is None: continue
+        v = a[key]; eid = f'{dom}.l40s_pro_ultra_{ent}'
+        if dom == 'number':
+            v = int(v)
+            if not 1 <= v <= 32: raise ValueError('mop_humidity 1-32')
+            _ha('POST', '/api/services/number/set_value', {'entity_id': eid, 'value': v})
+        else:
+            opts = _ha('GET', '/api/states/' + eid)['attributes'].get('options') or []
+            if v not in opts: raise ValueError(f'{key} must be one of: ' + ', '.join(opts))
+            _ha('POST', '/api/services/select/select_option', {'entity_id': eid, 'option': v})
+        used[key] = v
+    if used: time.sleep(2)
     _ha('POST', '/api/services/dreame_vacuum/vacuum_clean_segment', {'entity_id': VAC, 'segments': ids, 'repeats': rep}); time.sleep(4)
-    return json.dumps({'started': names, 'segment_ids': ids, 'map': am, 'state_now': _ha('GET', '/api/states/' + VAC)['state']}, ensure_ascii=False)
+    return json.dumps({'started': names, 'segment_ids': ids, 'map': am, 'settings_set': used, 'state_now': _ha('GET', '/api/states/' + VAC)['state']}, ensure_ascii=False)
 def _vac_stop(a):
     act = a.get('action')
     if act not in ('stop', 'pause', 'return_to_dock'): raise ValueError('action must be stop, pause or return_to_dock')
@@ -249,7 +263,7 @@ add('ha_open_gate', _ha_gate, RB + 'Open the gate (momentary pulse, like pressin
 add('ha_hot_water_valve', _ha_valve, RB + 'Open or close the hot-water shut-off valve.', S({'action': {'type': 'string', 'enum': ['open', 'close']}}, ['action']), 4, True)
 add('ha_car_action', _ha_car, 'Car actions via Home Assistant (<NAME>): flash_lights, find_car, close_windows, start_charging, cool_down. Tell OWNER what you are doing. No lock/unlock here.', S({'action': {'type': 'string', 'enum': list(AL()['ha_car_scripts'])}}, ['action']), 6, True)
 add('vacuum_list_rooms', _vac_list, "List the rooms of OWNER's robot vacuum (<NAME> L40s Pro Ultra) plus its state and battery. Read-only.", S(), 20)
-add('vacuum_clean_rooms', _vac_clean, RB + "Start the robot vacuum cleaning specific rooms by name (e.g. [\"Kitchen\"]); names from vacuum_list_rooms; optional repeats 1-3.", S({'rooms': {'type': 'array', 'items': {'type': 'string'}}, 'repeats': {'type': 'integer'}}, ['rooms']), 4, True)
+add('vacuum_clean_rooms', _vac_clean, RB + "Start the robot vacuum cleaning specific rooms by name (e.g. [\"Kitchen\"]); names from vacuum_list_rooms; optional repeats 1-3.", S({'rooms': {'type': 'array', 'items': {'type': 'string'}}, 'repeats': {'type': 'integer'}, 'mode': {'type': 'string', 'enum': ['sweeping', 'mopping', 'sweeping_and_mopping', 'mopping_after_sweeping']}, 'suction': {'type': 'string', 'enum': ['quiet', 'standard', 'strong', 'turbo']}, 'mop_humidity': {'type': 'integer', 'description': 'mop wetness 1-32'}, 'route': {'type': 'string', 'enum': ['quick', 'standard']}}, ['rooms']), 4, True)
 add('vacuum_stop', _vac_stop, 'Stop, pause or send the robot vacuum back to its dock (action: stop | pause | return_to_dock). Safe to call without asking.', S({'action': {'type': 'string', 'enum': ['stop', 'pause', 'return_to_dock']}}, ['action']), 10, True)
 add('files_list',_files_list, 'List a folder on OWNER\'s file server (app.example.com). Read-only. path like "/" or "/Documents".', S({'path': {'type': 'string'}}), 20)
 add('files_search', _files_search, 'Search the file server by file name. Read-only.', S({'query': {'type': 'string'}}, ['query']), 20)
