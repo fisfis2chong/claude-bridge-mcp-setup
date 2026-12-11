@@ -136,7 +136,7 @@ def _vac_active_map(att):
 def _vac_list(a):
     st = _ha('GET', '/api/states/' + VAC); att = st['attributes']; am = _vac_active_map(att)
     rooms = [{'id': r['id'], 'name': r['name']} for r in (att.get('rooms') or {}).get(am, [])]
-    return json.dumps({'vacuum': 'L40s Pro Ultra', 'state': st['state'], 'battery': att.get('battery_level'), 'map': am, 'rooms': rooms}, ensure_ascii=False)
+    return json.dumps({'vacuum': 'L40s Pro Ultra', 'state': st['state'], 'battery_pct': _ha('GET', '/api/states/entity.example')['state'], 'map': am, 'rooms': rooms}, ensure_ascii=False)
 def _vac_clean(a):
     names = a.get('rooms')
     if isinstance(names, str): names = [names]
